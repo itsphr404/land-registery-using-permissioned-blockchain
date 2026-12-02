@@ -1,8 +1,8 @@
 {
   "chainId": 11155111,
   "network": "sepolia",
-  "deployedAt": "2026-11-07T22:02:02.269Z",
-  "deployBlock": 12086490,
+  "deployedAt": "2026-12-02T13:13:01.556Z",
+  "deployBlock": 12256893,
   "admin": "0xc786AEdF92706591Ef52cF50c0f711567E489c3A",
   "roles": {
     "registrars": [
@@ -11,12 +11,14 @@
     "surveyors": [
       "0xA3ccEebb27A242151922275c59Be87c8B20C8A2f"
     ],
-    "courts": [],
+    "courts": [
+      "0x6602154f2d622506e19bDc62b3B84de7839Ec285"
+    ],
     "issuers": []
   },
   "contracts": {
     "RoleManager": {
-      "address": "0xB326a7bde5359A48C78B025E98587AdCf3904E8F",
+      "address": "0xbEE8C87B488B676cEcD71282c9062a1fA13F628b",
       "abi": [
         {
           "inputs": [
@@ -69,6 +71,17 @@
             }
           ],
           "name": "ConflictingRole",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "address",
+              "name": "account",
+              "type": "address"
+            }
+          ],
+          "name": "CorrectionManagerMustBeContract",
           "type": "error"
         },
         {
@@ -150,6 +163,19 @@
           ],
           "name": "RoleRevoked",
           "type": "event"
+        },
+        {
+          "inputs": [],
+          "name": "CORRECTION_MANAGER_ROLE",
+          "outputs": [
+            {
+              "internalType": "bytes32",
+              "name": "",
+              "type": "bytes32"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
         },
         {
           "inputs": [],
@@ -280,6 +306,25 @@
             }
           ],
           "name": "hasRole",
+          "outputs": [
+            {
+              "internalType": "bool",
+              "name": "",
+              "type": "bool"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "address",
+              "name": "account",
+              "type": "address"
+            }
+          ],
+          "name": "isCorrectionManager",
           "outputs": [
             {
               "internalType": "bool",
@@ -443,7 +488,7 @@
       ]
     },
     "LandRegistry": {
-      "address": "0x247D85d4f05e4c7Ce04E09795F08bae5B3e94eFC",
+      "address": "0x97a52f27aA02F5c72E26C48302cBeE18dDF86A7a",
       "abi": [
         {
           "inputs": [
@@ -518,6 +563,22 @@
           "type": "error"
         },
         {
+          "inputs": [
+            {
+              "internalType": "uint8",
+              "name": "current",
+              "type": "uint8"
+            }
+          ],
+          "name": "NotCorrectable",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "NotCorrectionManager",
+          "type": "error"
+        },
+        {
           "inputs": [],
           "name": "NotEscrow",
           "type": "error"
@@ -540,7 +601,40 @@
               "type": "uint256"
             }
           ],
+          "name": "ParcelAlreadyFrozen",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "parcelId",
+              "type": "uint256"
+            }
+          ],
+          "name": "ParcelIsFrozen",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "parcelId",
+              "type": "uint256"
+            }
+          ],
           "name": "ParcelNotFound",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "parcelId",
+              "type": "uint256"
+            }
+          ],
+          "name": "ParcelNotFrozen",
           "type": "error"
         },
         {
@@ -599,6 +693,31 @@
               "type": "uint256"
             },
             {
+              "indexed": false,
+              "internalType": "enum ILandRegistry.CorrectionKind",
+              "name": "kind",
+              "type": "uint8"
+            },
+            {
+              "indexed": false,
+              "internalType": "uint256",
+              "name": "versionIndex",
+              "type": "uint256"
+            }
+          ],
+          "name": "CorrectionApplied",
+          "type": "event"
+        },
+        {
+          "anonymous": false,
+          "inputs": [
+            {
+              "indexed": true,
+              "internalType": "uint256",
+              "name": "parcelId",
+              "type": "uint256"
+            },
+            {
               "indexed": true,
               "internalType": "address",
               "name": "newOwner",
@@ -612,6 +731,19 @@
             }
           ],
           "name": "OwnershipTransferred",
+          "type": "event"
+        },
+        {
+          "anonymous": false,
+          "inputs": [
+            {
+              "indexed": true,
+              "internalType": "uint256",
+              "name": "parcelId",
+              "type": "uint256"
+            }
+          ],
+          "name": "ParcelFrozen",
           "type": "event"
         },
         {
@@ -693,6 +825,19 @@
               "type": "uint256"
             }
           ],
+          "name": "ParcelUnfrozen",
+          "type": "event"
+        },
+        {
+          "anonymous": false,
+          "inputs": [
+            {
+              "indexed": true,
+              "internalType": "uint256",
+              "name": "parcelId",
+              "type": "uint256"
+            }
+          ],
           "name": "ParcelUnlocked",
           "type": "event"
         },
@@ -753,11 +898,67 @@
               "internalType": "uint256",
               "name": "parcelId",
               "type": "uint256"
+            },
+            {
+              "internalType": "enum ILandRegistry.CorrectionKind",
+              "name": "kind",
+              "type": "uint8"
+            },
+            {
+              "internalType": "address[]",
+              "name": "newOwners",
+              "type": "address[]"
+            },
+            {
+              "internalType": "uint16[]",
+              "name": "newShares",
+              "type": "uint16[]"
+            },
+            {
+              "internalType": "bytes32",
+              "name": "newDocHash",
+              "type": "bytes32"
+            },
+            {
+              "internalType": "string",
+              "name": "newCid",
+              "type": "string"
+            }
+          ],
+          "name": "applyCorrection",
+          "outputs": [],
+          "stateMutability": "nonpayable",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "parcelId",
+              "type": "uint256"
             }
           ],
           "name": "approveRegistration",
           "outputs": [],
           "stateMutability": "nonpayable",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "address[]",
+              "name": "owners",
+              "type": "address[]"
+            },
+            {
+              "internalType": "uint16[]",
+              "name": "shares",
+              "type": "uint16[]"
+            }
+          ],
+          "name": "checkOwnerSet",
+          "outputs": [],
+          "stateMutability": "pure",
           "type": "function"
         },
         {
@@ -830,6 +1031,38 @@
             }
           ],
           "name": "consented",
+          "outputs": [
+            {
+              "internalType": "bool",
+              "name": "",
+              "type": "bool"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "parcelId",
+              "type": "uint256"
+            }
+          ],
+          "name": "freezeParcel",
+          "outputs": [],
+          "stateMutability": "nonpayable",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "",
+              "type": "uint256"
+            }
+          ],
+          "name": "frozen",
           "outputs": [
             {
               "internalType": "bool",
@@ -1105,6 +1338,19 @@
               "type": "uint256"
             }
           ],
+          "name": "unfreezeParcel",
+          "outputs": [],
+          "stateMutability": "nonpayable",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "parcelId",
+              "type": "uint256"
+            }
+          ],
           "name": "unlockParcel",
           "outputs": [],
           "stateMutability": "nonpayable",
@@ -1208,7 +1454,7 @@
       ]
     },
     "TitleEscrow": {
-      "address": "0x47ce44459Be745761504c6Ee2F154a1fc26A0301",
+      "address": "0xb8d9Fd358d1eB2ebD42442498aFacA412A3ADa01",
       "abi": [
         {
           "inputs": [
@@ -1721,7 +1967,7 @@
       ]
     },
     "DocumentAccess": {
-      "address": "0xc164759B2a6182dB7B3c9dfcA5121e586e3A1C5b",
+      "address": "0x662bD750409D6b26b0101CCcaA13b084FC802E2E",
       "abi": [
         {
           "inputs": [
@@ -2254,6 +2500,754 @@
               "internalType": "string",
               "name": "",
               "type": "string"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        }
+      ]
+    },
+    "CorrectionManager": {
+      "address": "0x1D4bf2C2ff557Cba639459B31Ab2f60228086dB7",
+      "abi": [
+        {
+          "inputs": [
+            {
+              "internalType": "contract IRoleManager",
+              "name": "roleManager_",
+              "type": "address"
+            },
+            {
+              "internalType": "contract ILandRegistry",
+              "name": "registry_",
+              "type": "address"
+            },
+            {
+              "internalType": "uint8",
+              "name": "approvalsRequired_",
+              "type": "uint8"
+            },
+            {
+              "internalType": "uint64",
+              "name": "delay_",
+              "type": "uint64"
+            }
+          ],
+          "stateMutability": "nonpayable",
+          "type": "constructor"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            },
+            {
+              "internalType": "address",
+              "name": "approver",
+              "type": "address"
+            }
+          ],
+          "name": "AlreadyApproved",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            }
+          ],
+          "name": "ApprovalsAlreadyComplete",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "have",
+              "type": "uint256"
+            },
+            {
+              "internalType": "uint256",
+              "name": "need",
+              "type": "uint256"
+            }
+          ],
+          "name": "ApprovalsIncomplete",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "address",
+              "name": "approver",
+              "type": "address"
+            }
+          ],
+          "name": "ApproverNoLongerRegistrar",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "address",
+              "name": "account",
+              "type": "address"
+            }
+          ],
+          "name": "ConflictOfInterest",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "EmptyCid",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "EmptyDocHash",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "InvalidConfig",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "MissingOrderHash",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "NotAllowedToCancel",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "NotCourt",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            }
+          ],
+          "name": "NotExpired",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "NotRegistrar",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint8",
+              "name": "status",
+              "type": "uint8"
+            }
+          ],
+          "name": "ParcelNotCorrectable",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "parcelId",
+              "type": "uint256"
+            },
+            {
+              "internalType": "uint256",
+              "name": "proposalId",
+              "type": "uint256"
+            }
+          ],
+          "name": "ProposalAlreadyOpen",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            }
+          ],
+          "name": "ProposalExpired",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "address",
+              "name": "proposer",
+              "type": "address"
+            }
+          ],
+          "name": "ProposerNoLongerCourt",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "ReentrancyGuardReentrantCall",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "executableAt",
+              "type": "uint256"
+            }
+          ],
+          "name": "TimelockNotElapsed",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "UnexpectedPayload",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            }
+          ],
+          "name": "UnknownProposal",
+          "type": "error"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            },
+            {
+              "internalType": "uint8",
+              "name": "state",
+              "type": "uint8"
+            }
+          ],
+          "name": "WrongState",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "ZeroAddress",
+          "type": "error"
+        },
+        {
+          "anonymous": false,
+          "inputs": [
+            {
+              "indexed": true,
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            },
+            {
+              "indexed": true,
+              "internalType": "address",
+              "name": "approver",
+              "type": "address"
+            },
+            {
+              "indexed": false,
+              "internalType": "uint256",
+              "name": "approvals",
+              "type": "uint256"
+            },
+            {
+              "indexed": false,
+              "internalType": "uint256",
+              "name": "executableAt",
+              "type": "uint256"
+            }
+          ],
+          "name": "CorrectionApproved",
+          "type": "event"
+        },
+        {
+          "anonymous": false,
+          "inputs": [
+            {
+              "indexed": true,
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            },
+            {
+              "indexed": true,
+              "internalType": "address",
+              "name": "by",
+              "type": "address"
+            }
+          ],
+          "name": "CorrectionCancelled",
+          "type": "event"
+        },
+        {
+          "anonymous": false,
+          "inputs": [
+            {
+              "indexed": true,
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            },
+            {
+              "indexed": true,
+              "internalType": "uint256",
+              "name": "parcelId",
+              "type": "uint256"
+            },
+            {
+              "indexed": false,
+              "internalType": "enum ILandRegistry.CorrectionKind",
+              "name": "kind",
+              "type": "uint8"
+            },
+            {
+              "indexed": true,
+              "internalType": "address",
+              "name": "executor",
+              "type": "address"
+            }
+          ],
+          "name": "CorrectionExecuted",
+          "type": "event"
+        },
+        {
+          "anonymous": false,
+          "inputs": [
+            {
+              "indexed": true,
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            }
+          ],
+          "name": "CorrectionExpired",
+          "type": "event"
+        },
+        {
+          "anonymous": false,
+          "inputs": [
+            {
+              "indexed": true,
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            },
+            {
+              "indexed": true,
+              "internalType": "uint256",
+              "name": "parcelId",
+              "type": "uint256"
+            },
+            {
+              "indexed": false,
+              "internalType": "enum ILandRegistry.CorrectionKind",
+              "name": "kind",
+              "type": "uint8"
+            },
+            {
+              "indexed": true,
+              "internalType": "address",
+              "name": "proposer",
+              "type": "address"
+            },
+            {
+              "indexed": false,
+              "internalType": "bytes32",
+              "name": "orderHash",
+              "type": "bytes32"
+            }
+          ],
+          "name": "CorrectionProposed",
+          "type": "event"
+        },
+        {
+          "inputs": [],
+          "name": "APPROVAL_WINDOW",
+          "outputs": [
+            {
+              "internalType": "uint64",
+              "name": "",
+              "type": "uint64"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [],
+          "name": "MAX_APPROVALS",
+          "outputs": [
+            {
+              "internalType": "uint8",
+              "name": "",
+              "type": "uint8"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [],
+          "name": "MAX_DELAY",
+          "outputs": [
+            {
+              "internalType": "uint64",
+              "name": "",
+              "type": "uint64"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [],
+          "name": "MIN_DELAY",
+          "outputs": [
+            {
+              "internalType": "uint64",
+              "name": "",
+              "type": "uint64"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "",
+              "type": "uint256"
+            }
+          ],
+          "name": "activeProposal",
+          "outputs": [
+            {
+              "internalType": "uint256",
+              "name": "",
+              "type": "uint256"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [],
+          "name": "approvalsRequired",
+          "outputs": [
+            {
+              "internalType": "uint8",
+              "name": "",
+              "type": "uint8"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            }
+          ],
+          "name": "approve",
+          "outputs": [],
+          "stateMutability": "nonpayable",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            }
+          ],
+          "name": "cancel",
+          "outputs": [],
+          "stateMutability": "nonpayable",
+          "type": "function"
+        },
+        {
+          "inputs": [],
+          "name": "delay",
+          "outputs": [
+            {
+              "internalType": "uint64",
+              "name": "",
+              "type": "uint64"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            }
+          ],
+          "name": "execute",
+          "outputs": [],
+          "stateMutability": "nonpayable",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            }
+          ],
+          "name": "expire",
+          "outputs": [],
+          "stateMutability": "nonpayable",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            }
+          ],
+          "name": "getProposal",
+          "outputs": [
+            {
+              "components": [
+                {
+                  "internalType": "uint256",
+                  "name": "parcelId",
+                  "type": "uint256"
+                },
+                {
+                  "internalType": "enum ILandRegistry.CorrectionKind",
+                  "name": "kind",
+                  "type": "uint8"
+                },
+                {
+                  "internalType": "enum CorrectionManager.State",
+                  "name": "state",
+                  "type": "uint8"
+                },
+                {
+                  "internalType": "address",
+                  "name": "proposer",
+                  "type": "address"
+                },
+                {
+                  "internalType": "bytes32",
+                  "name": "orderHash",
+                  "type": "bytes32"
+                },
+                {
+                  "internalType": "uint64",
+                  "name": "proposedAt",
+                  "type": "uint64"
+                },
+                {
+                  "internalType": "uint64",
+                  "name": "approvalDeadline",
+                  "type": "uint64"
+                },
+                {
+                  "internalType": "uint64",
+                  "name": "executableAt",
+                  "type": "uint64"
+                },
+                {
+                  "internalType": "bytes32",
+                  "name": "newDocHash",
+                  "type": "bytes32"
+                },
+                {
+                  "internalType": "string",
+                  "name": "newCid",
+                  "type": "string"
+                },
+                {
+                  "internalType": "address[]",
+                  "name": "newOwners",
+                  "type": "address[]"
+                },
+                {
+                  "internalType": "uint16[]",
+                  "name": "newShares",
+                  "type": "uint16[]"
+                },
+                {
+                  "internalType": "address[]",
+                  "name": "approvers",
+                  "type": "address[]"
+                }
+              ],
+              "internalType": "struct CorrectionManager.Proposal",
+              "name": "",
+              "type": "tuple"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "",
+              "type": "uint256"
+            },
+            {
+              "internalType": "address",
+              "name": "",
+              "type": "address"
+            }
+          ],
+          "name": "hasApproved",
+          "outputs": [
+            {
+              "internalType": "bool",
+              "name": "",
+              "type": "bool"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            }
+          ],
+          "name": "isExecutable",
+          "outputs": [
+            {
+              "internalType": "bool",
+              "name": "",
+              "type": "bool"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [],
+          "name": "proposalCount",
+          "outputs": [
+            {
+              "internalType": "uint256",
+              "name": "",
+              "type": "uint256"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [
+            {
+              "components": [
+                {
+                  "internalType": "uint256",
+                  "name": "parcelId",
+                  "type": "uint256"
+                },
+                {
+                  "internalType": "enum ILandRegistry.CorrectionKind",
+                  "name": "kind",
+                  "type": "uint8"
+                },
+                {
+                  "internalType": "bytes32",
+                  "name": "orderHash",
+                  "type": "bytes32"
+                },
+                {
+                  "internalType": "address[]",
+                  "name": "newOwners",
+                  "type": "address[]"
+                },
+                {
+                  "internalType": "uint16[]",
+                  "name": "newShares",
+                  "type": "uint16[]"
+                },
+                {
+                  "internalType": "bytes32",
+                  "name": "newDocHash",
+                  "type": "bytes32"
+                },
+                {
+                  "internalType": "string",
+                  "name": "newCid",
+                  "type": "string"
+                }
+              ],
+              "internalType": "struct CorrectionManager.ProposalInput",
+              "name": "input",
+              "type": "tuple"
+            }
+          ],
+          "name": "propose",
+          "outputs": [
+            {
+              "internalType": "uint256",
+              "name": "id",
+              "type": "uint256"
+            }
+          ],
+          "stateMutability": "nonpayable",
+          "type": "function"
+        },
+        {
+          "inputs": [],
+          "name": "registry",
+          "outputs": [
+            {
+              "internalType": "contract ILandRegistry",
+              "name": "",
+              "type": "address"
+            }
+          ],
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [],
+          "name": "roleManager",
+          "outputs": [
+            {
+              "internalType": "contract IRoleManager",
+              "name": "",
+              "type": "address"
             }
           ],
           "stateMutability": "view",
