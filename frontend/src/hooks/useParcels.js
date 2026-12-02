@@ -6,6 +6,19 @@ import { cellPts, separateSharedCells } from "../lib/mapData";
 import { readManifestMeta } from "../lib/manifestMeta";
 import { demoPlacement, normalizeLoc } from "../lib/geo";
 import { subscribeToBlockPoller } from "../lib/blockPoller";
+import { formatTimestamp, normalizeProposal, shortHash } from "../lib/corrections";
+
+// The open correction for a parcel, or null. Failures never break the parcel list.
+async function loadActiveCorrection(corrections, pid) {
+  if (!corrections) return null;
+  try {
+    const id = Number(await corrections.activeProposal(pid));
+    if (!id) return null;
+    return normalizeProposal(id, await corrections.getProposal(id));
+  } catch {
+    return null;
+  }
+}
 
 const STATUS = {
   1: { st: "pending", sub: "survey" },
@@ -61,20 +74,40 @@ export function useParcels() {
     try {
       const contracts = getContracts(getReadProvider(null));
       if (!contracts) throw new Error("Contract deployment is unavailable.");
-      const { registry, escrow } = contracts;
+      const { registry, escrow, corrections } = contracts;
+      // A deployment made before legal corrections (Step 7) has no "frozen" function; skip it there.
+      const canFreeze = registry.interface.hasFunction("frozen");
       const metadata = metadataForNetwork();
       const count = Number(await registry.parcelCount());
       const reservedCells = {};
 
       const items = await Promise.all(
         Array.from({ length: count }, (_, index) => index + 1).map(async (pid) => {
-          const [statusValue, ownerData, versionCount] = await Promise.all([
+          const [statusValue, ownerData, versionCount, frozenFlag] = await Promise.all([
             registry.getStatus(pid),
             registry.getOwners(pid),
             registry.versionCount(pid),
+            canFreeze ? registry.frozen(pid) : false,
           ]);
           const status = Number(statusValue);
-          const info = STATUS[status] || { st: "pending", sub: null };
+          let info = STATUS[status] || { st: "pending", sub: null };
+          // Court corrections reuse existing statuses so every view keeps working:
+          // a parcel with a pending correction shows as a "Court case"; a voided parcel shows as "Disputed".
+          let court;
+          let dispute;
+          let correction = null;
+          if (status === 5) {
+            info = { st: "disputed", sub: "voided" };
+            dispute = "Voided by court order";
+          } else if (frozenFlag) {
+            correction = await loadActiveCorrection(corrections, pid);
+            info = { st: "court", sub: "correction pending" };
+            court = {
+              no: correction ? `Correction #${correction.id}` : "Correction",
+              court: correction ? `Order ${shortHash(correction.orderHash)}` : "Court order",
+              hearing: correction && correction.executableAt ? `applies after ${formatTimestamp(correction.executableAt)}` : "waiting for a registrar",
+            };
+          }
           const latest = Number(versionCount) > 0
             ? await registry.getVersion(pid, Number(versionCount) - 1)
             : null;
@@ -135,8 +168,13 @@ export function useParcels() {
             cid,
             metaOk: Boolean(docHash && docHash.toLowerCase() === expectedHash.toLowerCase()),
             sale,
+            court,
+            dispute,
+            frozen: Boolean(frozenFlag),
+            voided: status === 5,
+            correctionId: correction ? correction.id : null,
             status,
-            statusLabel: status === 1 ? "Pending" : status === 2 ? "Pending" : status === 3 ? "Approved" : status === 4 ? "On sale" : "Unknown",
+            statusLabel: status === 5 ? "Voided" : frozenFlag ? "Correction pending" : status === 1 ? "Pending" : status === 2 ? "Pending" : status === 3 ? "Approved" : status === 4 ? "On sale" : "Unknown",
           };
         })
       );
@@ -177,6 +215,13 @@ export function useParcels() {
       [contracts.escrow, "Listed"],
       [contracts.escrow, "ListingCancelled"],
     ];
+    if (contracts.registry.interface.hasEvent("ParcelFrozen")) {
+      subscriptions.push(
+        [contracts.registry, "ParcelFrozen"],
+        [contracts.registry, "ParcelUnfrozen"],
+        [contracts.registry, "CorrectionApplied"]
+      );
+    }
     const isLocal = config.chainId === 31337;
     const refreshFromEvents = () => scheduleFetch();
     if (isLocal) {

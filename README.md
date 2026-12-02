@@ -139,6 +139,8 @@ results/                   Gas benchmark JSON and CSV output
   verification, and append-only ownership versions.
 - `TitleEscrow`: sale listings, buyer deposits, seller/registrar approvals,
   refunds, pull-payment withdrawals, and escrow-to-registry transfer.
+- `CorrectionManager`: court corrections. A court official proposes, registrars approve, a timelock
+  runs, then anyone applies it as a new version. A pending correction freezes the parcel.
 - `BaselineRegistry`: a deliberately simpler comparison implementation used
   by the benchmark.
 
@@ -163,3 +165,11 @@ separately for deployment; passwords and private keys are never recoverable
 after loss; and the browser requires a secure context (HTTPS in deployment,
 with `http://localhost` allowed for local development). A7 KYC and A8 court
 override governance remain outside this implementation.
+
+## Legal corrections (Step 7)
+
+Corrections need a court official and a registrar, so give them roles on a pilot network:
+set `PILOT_COURTS` and `PILOT_REGISTRARS` before `npm run deploy:sepolia`. The waiting period is
+`CORRECTION_DELAY_SECONDS` (default 600 on Sepolia, 120 locally). Locally, `DAYS=1 npx hardhat run
+scripts/time-travel.js --network localhost` fast-forwards the chain clock. Because Step 7 changed the
+contracts, redeploy (`FORCE=1` on Sepolia) and use the new deployment files.

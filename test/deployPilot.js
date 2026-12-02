@@ -57,10 +57,10 @@ describe("deployPilot", function () {
     expect(await ethers.provider.getTransactionCount(admin.address)).to.equal(nonce);
   });
 
-  it("calculates the default requirement from 5.5M gas and the fee", async function () {
+  it("calculates the default requirement from 8M gas and the fee", async function () {
     const feeData = await ethers.provider.getFeeData();
     const fee = feeData.maxFeePerGas || feeData.gasPrice || 10_000_000_000n;
-    const expected = (5_500_000n * fee * 3n) / 2n;
+    const expected = (8_000_000n * fee * 3n) / 2n;
     expect(await requiredBalance(ethers.provider)).to.equal(
       expected > 50_000_000_000_000_000n ? expected : 50_000_000_000_000_000n,
     );

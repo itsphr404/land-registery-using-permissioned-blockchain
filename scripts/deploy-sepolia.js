@@ -23,6 +23,8 @@ async function main() {
       path.join(__dirname, "..", "frontend", "src", "deployments"),
     ],
     force: process.env.FORCE === "1",
+    correctionDelaySeconds: Number(process.env.CORRECTION_DELAY_SECONDS || 600),
+    correctionApprovals: Number(process.env.CORRECTION_APPROVALS || 1),
     name: "sepolia",
     log: (message) => console.log(message),
   });

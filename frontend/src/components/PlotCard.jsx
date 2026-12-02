@@ -141,7 +141,16 @@ export default function PlotCard({ plot, onClose, onSelectView }) {
           <div className="lead">
             <span>Next hearing</span><i></i><span>{plot.court.hearing}</span>
           </div>
-          <div className="note">Transfers are frozen while the case is open.</div>
+          <div className="note">
+            {plot.correctionId
+              ? "A court correction is pending. Sales, approvals and consents are frozen until it is applied or cancelled."
+              : "Transfers are frozen while the case is open."}
+          </div>
+          {onSelectView && plot.correctionId && (
+            <button className="btn" style={{ marginTop: 10, width: "100%" }} onClick={() => goTo("corrections")}>
+              OPEN THE CORRECTION →
+            </button>
+          )}
           {onSelectView && (
             <button className="btn alt" style={{ marginTop: 10, width: "100%" }} onClick={() => goTo("registry")}>
               VIEW FULL RECORD →
@@ -153,7 +162,9 @@ export default function PlotCard({ plot, onClose, onSelectView }) {
       {plot.dispute && (
         <>
           <div className="note">
-            {plot.dispute}. Sale and fractionalisation blocked until resolved.
+            {plot.voided
+              ? "Voided by court order. The record and its full history stay on-chain, but nothing more can be done with this parcel."
+              : `${plot.dispute}. Sale and fractionalisation blocked until resolved.`}
           </div>
           {onSelectView && (
             <button className="btn alt" style={{ marginTop: 10, width: "100%" }} onClick={() => goTo("registry")}>

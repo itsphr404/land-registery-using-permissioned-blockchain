@@ -12,6 +12,7 @@ import { buildManifest } from "../lib/manifest";
 import { formatCoords } from "../lib/geo";
 import { encryptFile, generateFileKey, sha256Bytes32, wrapFileKey } from "../lib/docCrypto";
 import { queryFilterChunked } from "../lib/logs";
+import { DEPLOY_SCAN_SPAN } from "../lib/logCache";
 import { sendAndWait } from "../lib/transactions";
 import { decodeRevert, waitUntil } from "../lib/revert";
 
@@ -70,8 +71,8 @@ export default function RegisterView({ onRegisterPlot }) {
       try {
         const roleReaders = [];
         for (const role of [await read.roleManager.REGISTRAR_ROLE(), await read.roleManager.SURVEYOR_ROLE()]) {
-          const granted = await queryFilterChunked(read.roleManager, read.roleManager.filters.RoleGranted(role), deployment.deployBlock);
-          const revoked = await queryFilterChunked(read.roleManager, read.roleManager.filters.RoleRevoked(role), deployment.deployBlock);
+          const granted = await queryFilterChunked(read.roleManager, read.roleManager.filters.RoleGranted(role), deployment.deployBlock, "latest", { maxSpan: DEPLOY_SCAN_SPAN });
+          const revoked = await queryFilterChunked(read.roleManager, read.roleManager.filters.RoleRevoked(role), deployment.deployBlock, "latest", { maxSpan: DEPLOY_SCAN_SPAN });
           const revokedSet = new Set(revoked.map(event => event.args.account.toLowerCase()));
           granted.forEach(event => {
             if (!revokedSet.has(event.args.account.toLowerCase())) roleReaders.push(event.args.account);

@@ -72,7 +72,7 @@ Permissions layer for the entire registry. Manages role-based access control wit
 | **A5 Escrow reentrancy** | Pull payments, effects-first state changes, and the `withdraw()` guard protect escrow payouts. | Implemented and tested |
 | **A6 Unauthorised file access** | Encrypted files use per-reader wrapped keys, vaults, authenticated decryption, tamper checks, and document rotation through `DocumentAccess`. | Implemented and tested in `test/documentFlow.js` and `test/docCrypto.js` |
 | **A7 KYC bypass** | KYC enforcement is not yet implemented in the contracts. | Planned, Step 8 |
-| **A8 Override abuse** | Court override controls are not yet implemented in the contracts. | Planned, Step 7 |
+| **A8 Override abuse** | `CorrectionManager`: a court official proposes, registrars approve, a timelock runs, anyone applies, and history is never overwritten. | Implemented and tested in `test/CorrectionManager.js` |
 
 ### Examiner Questions & Answers
 
@@ -166,7 +166,7 @@ Submitted (1) ──verifySurvey──► SurveyVerified (2) ──approveRegist
 | **A5: Escrow reentrancy** | `withdraw()` uses `nonReentrant`; escrow state is cleared before the external payout call. **Implemented and tested.** |
 | **A6: Unauthorised file access** | `DocumentAccess` is a key directory and audit log; encrypted files use per-reader wrapped keys and rotation. **Implemented and tested in `test/documentFlow.js` and `test/docCrypto.js`.** |
 | **A7: KYC bypass** | KYC checks are not yet present. **Planned, Step 8.** |
-| **A8: Override abuse** | Court override governance is not yet present. **Planned, Step 7.** |
+| **A8: Override abuse** | Corrections go through `CorrectionManager` (court proposal, registrar approval, timelock). The registry only accepts corrections from that contract. **Implemented and tested in `test/CorrectionManager.js`.** |
 
 ### Test Results (LandRegistry.js)
 
@@ -198,7 +198,7 @@ Submitted (1) ──verifySurvey──► SurveyVerified (2) ──approveRegist
 - **A5 Escrow reentrancy**: Escrow withdrawal protection is exercised by the full suite. Implemented and tested ✓
 - **A6 Unauthorised file access**: Implemented and tested in `test/documentFlow.js` and `test/docCrypto.js` ✓
 - **A7 KYC bypass**: Planned, Step 8
-- **A8 Override abuse**: Planned, Step 7
+- **A8 Override abuse**: Implemented and tested in `test/CorrectionManager.js` ✓
 
 ---
 
@@ -247,7 +247,7 @@ DealStatus: None → Listed → Funded → Completed
 | **A5: Escrow reentrancy** | Only `withdraw()` is guarded with `nonReentrant`; state is cleared before payout. Implemented and tested |
 | **A6: Unauthorised file access** | Implemented through encrypted storage, vaults, wrapped reader keys, authenticated decryption, and rotation. Tested in `test/documentFlow.js` and `test/docCrypto.js` |
 | **A7: KYC bypass** | Not implemented in this contract set. Planned, Step 8 |
-| **A8: Override abuse** | Not implemented in this contract set. Planned, Step 7 |
+| **A8: Override abuse** | Closed by `CorrectionManager`. A frozen parcel cannot be listed (`lockForSale` refuses it). Tested in `test/CorrectionManager.js` |
 
 ### Test Results (TitleEscrow.js)
 
@@ -282,8 +282,37 @@ DealStatus: None → Listed → Funded → Completed
 - **A5 Escrow reentrancy**: `withdraw()` reentrancy is blocked and receiver failures preserve the balance. Implemented and tested ✓
 - **A6 Unauthorised file access**: Implemented and tested in `test/documentFlow.js` and `test/docCrypto.js` ✓
 - **A7 KYC bypass**: Planned, Step 8
-- **A8 Override abuse**: Planned, Step 7
+- **A8 Override abuse**: Implemented and tested in `test/CorrectionManager.js` ✓
 
 ---
 
 *Documentation will be updated as new contracts are added.*
+
+---
+
+## Contract: CorrectionManager.sol (Step 7: legal corrections)
+
+### Purpose
+Lets a court correct the land record without letting any single official rewrite history. It is the only account allowed to call `freezeParcel`, `unfreezeParcel` and `applyCorrection` on `LandRegistry` (it holds `CORRECTION_MANAGER_ROLE` in `RoleManager`).
+
+### Life of a correction
+1. A **court official** calls `propose` with the hash of the court order. The kinds are `OwnersShares`, `Document` and `Void`. The parcel is frozen at once.
+2. **Registrars** call `approve`. The court cannot approve its own proposal, each registrar counts once, and anyone who owns (or would own) the parcel is refused. The proposal must collect its approvals within 7 days or anyone can `expire` it.
+3. After the last required approval a **timelock** runs (`delay`, 60 seconds to 30 days; 24 to 48 hours in a real system).
+4. **Anyone** calls `execute`. `LandRegistry.applyCorrection` appends a NEW version (`VersionReason.Correction`). Old versions stay readable. Sale consents are reset.
+5. The proposer or any registrar can `cancel` before execution, which unfreezes the parcel.
+
+### What changed in other contracts
+| Contract | Change |
+|---|---|
+| `RoleManager` | New `CORRECTION_MANAGER_ROLE` and `isCorrectionManager`. |
+| `LandRegistry` | New status `Voided` (added last, so old numbers are unchanged); `frozen` flag checked by survey, registration, consent and listing; `freezeParcel`, `unfreezeParcel`, `applyCorrection`, `checkOwnerSet`. |
+| `TitleEscrow` | No code change. Listing calls `LandRegistry.lockForSale`, which refuses a frozen parcel. |
+| `DocumentAccess` | No code change. After a document correction an owner re-issues keys with the existing `rotateDocument`. |
+
+### Test results (CorrectionManager.js and correctionDeployment.js)
+47 tests in `test/CorrectionManager.js` cover setup, proposing, approving, executing, cancelling and expiring, and the freeze. Deployment wiring is covered in `test/correctionDeployment.js`.
+
+### Known limits
+- `CORRECTION_MANAGER_ROLE` can only be granted to a contract, preventing a direct grant to an EOA. An admin can still deploy a contract they control and grant the role to it; a multisig or renounced admin remains the real protection.
+- A wallet that was removed from a parcel by a correction may still hold an old wrapped document key until an owner rotates the document.

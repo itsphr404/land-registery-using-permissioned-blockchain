@@ -26,4 +26,18 @@ interface IRoleManager {
      * @return bool True if account has ESCROW_ROLE.
      */
     function isEscrow(address account) external view returns (bool);
+
+    /**
+     * @notice Checks if an account has COURT_ROLE.
+     * @param account The address to check.
+     * @return bool True if account has COURT_ROLE.
+     */
+    function isCourt(address account) external view returns (bool);
+
+    /**
+     * @notice Checks if an account has CORRECTION_MANAGER_ROLE.
+     * @param account The address to check.
+     * @return bool True if account has CORRECTION_MANAGER_ROLE.
+     */
+    function isCorrectionManager(address account) external view returns (bool);
 }

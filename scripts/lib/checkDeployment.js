@@ -16,6 +16,19 @@ async function checkDeployment({ ethers, provider, deployment, expectedChainId =
     add(size > 0, `${n.padEnd(15)} ${entry.address}  ${size > 0 ? "contract code found (" + size + " bytes)" : "NO CODE at this address"}`);
     if (size > 0) c[n] = new ethers.Contract(entry.address, entry.abi, provider);
   }
+  // Step 7: the CorrectionManager is optional, so deployment files made before it still pass.
+  const cm = deployment.contracts && deployment.contracts.CorrectionManager;
+  if (cm) {
+    if (!ethers.isAddress(cm.address)) add(false, "CorrectionManager: invalid address in the deployment file");
+    else {
+      const code = await provider.getCode(cm.address);
+      const size = (code.length - 2) / 2;
+      add(size > 0, `CorrectionManager ${cm.address}  ${size > 0 ? "contract code found (" + size + " bytes)" : "NO CODE at this address"}`);
+      if (size > 0) c.CorrectionManager = new ethers.Contract(cm.address, cm.abi, provider);
+    }
+  } else {
+    add(true, "CorrectionManager: not in this deployment file (legal corrections are not enabled)");
+  }
   const addr = (n) => deployment.contracts[n].address;
   const safe = async (label, fn) => { try { const [ok, text] = await fn(); add(ok, label + (text ? ": " + text : "")); } catch (e) { add(false, label + ": call failed (" + (e.shortMessage || e.message) + ")"); } };
 
@@ -23,6 +36,10 @@ async function checkDeployment({ ethers, provider, deployment, expectedChainId =
   if (c.RoleManager && c.TitleEscrow) await safe("TitleEscrow uses this RoleManager", async () => [(await c.TitleEscrow.roleManager()) === addr("RoleManager")]);
   if (c.LandRegistry && c.TitleEscrow) await safe("TitleEscrow uses this LandRegistry", async () => [(await c.TitleEscrow.registry()) === addr("LandRegistry")]);
   if (c.LandRegistry && c.DocumentAccess) await safe("DocumentAccess uses this LandRegistry", async () => [(await c.DocumentAccess.registry()) === addr("LandRegistry")]);
+  if (c.RoleManager && c.CorrectionManager) await safe("CorrectionManager uses this RoleManager", async () => [(await c.CorrectionManager.roleManager()) === addr("RoleManager")]);
+  if (c.LandRegistry && c.CorrectionManager) await safe("CorrectionManager uses this LandRegistry", async () => [(await c.CorrectionManager.registry()) === addr("LandRegistry")]);
+  if (c.RoleManager && c.CorrectionManager) await safe("CorrectionManager holds the correction-manager role", async () => [await c.RoleManager.isCorrectionManager(addr("CorrectionManager"))]);
+  if (c.CorrectionManager) await safe("Correction rules", async () => { const a = await c.CorrectionManager.approvalsRequired(); const d = await c.CorrectionManager.delay(); return [true, `${a} registrar approval(s), ${d} second timelock`]; });
   if (c.RoleManager && c.TitleEscrow) await safe("TitleEscrow holds the escrow role", async () => [await c.RoleManager.isEscrow(addr("TitleEscrow"))]);
   if (c.RoleManager && deployment.admin) await safe("Admin wallet holds the admin role", async () => [await c.RoleManager.hasRole(await c.RoleManager.DEFAULT_ADMIN_ROLE(), deployment.admin), deployment.admin]);
   if (c.RoleManager && deployment.admin) await safe("Admin is NOT also an official", async () => {

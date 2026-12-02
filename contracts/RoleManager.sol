@@ -13,6 +13,7 @@ contract RoleManager is AccessControl {
     // Custom Errors
     error ZeroAddress();
     error ConflictingRole(address account, bytes32 heldRole, bytes32 newRole);
+    error CorrectionManagerMustBeContract(address account);
 
     // Role Identifiers
     bytes32 public constant REGISTRAR_ROLE = keccak256("REGISTRAR_ROLE");
@@ -20,6 +21,7 @@ contract RoleManager is AccessControl {
     bytes32 public constant COURT_ROLE = keccak256("COURT_ROLE");
     bytes32 public constant ESCROW_ROLE = keccak256("ESCROW_ROLE");
     bytes32 public constant ISSUER_ROLE = keccak256("ISSUER_ROLE");
+    bytes32 public constant CORRECTION_MANAGER_ROLE = keccak256("CORRECTION_MANAGER_ROLE");
 
     /**
      * @notice Initializes the RoleManager with an admin.
@@ -39,6 +41,10 @@ contract RoleManager is AccessControl {
      * @return bool True if role was granted.
      */
     function _grantRole(bytes32 role, address account) internal override returns (bool) {
+        if (role == CORRECTION_MANAGER_ROLE && account.code.length == 0) {
+            revert CorrectionManagerMustBeContract(account);
+        }
+
         // Check for conflicting roles among REGISTRAR_ROLE, SURVEYOR_ROLE, COURT_ROLE
         if (role == REGISTRAR_ROLE || role == SURVEYOR_ROLE || role == COURT_ROLE) {
             if (hasRole(REGISTRAR_ROLE, account) && role != REGISTRAR_ROLE) {
@@ -97,5 +103,15 @@ contract RoleManager is AccessControl {
      */
     function isIssuer(address account) public view returns (bool) {
         return hasRole(ISSUER_ROLE, account);
+    }
+
+    /**
+     * @notice Checks if an account has CORRECTION_MANAGER_ROLE.
+     * @dev Held by the CorrectionManager contract, the only caller allowed to freeze a parcel or apply a correction.
+     * @param account The address to check.
+     * @return bool True if account has CORRECTION_MANAGER_ROLE.
+     */
+    function isCorrectionManager(address account) public view returns (bool) {
+        return hasRole(CORRECTION_MANAGER_ROLE, account);
     }
 }

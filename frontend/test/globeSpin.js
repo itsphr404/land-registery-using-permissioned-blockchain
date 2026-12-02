@@ -27,8 +27,8 @@ function scheduler() {
 test("rotates east at the configured speed while zoomed out", () => {
     const map = fakeMap(1.5), s = scheduler();
     const spinner = createSpinner(map, { degreesPerSecond: 10, raf: s.raf, caf: s.caf, isHidden: () => false });
-    const t0 = performance.now();
     spinner.start();
+    const t0 = performance.now();
     assert.equal(spinner.isOn(), true);
     s.run(t0 + 50); s.run(t0 + 100);              // two frames of 50 ms
     assert.ok(Math.abs(map.state.lng - 1) < 0.2, `moved ${map.state.lng} degrees`);   // 100 ms * 10 deg/s = 1 degree

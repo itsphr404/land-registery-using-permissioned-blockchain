@@ -85,6 +85,23 @@ describe("RoleManager", function () {
             expect(await roleManager.isIssuer(citizen.address)).to.be.true;
         });
 
+        it("admin cannot grant CORRECTION_MANAGER_ROLE to an EOA", async function () {
+            const { roleManager, admin, citizen } = await loadFixture(fixture);
+            await expect(
+                roleManager.connect(admin).grantRole(await roleManager.CORRECTION_MANAGER_ROLE(), citizen.address)
+            ).to.be.revertedWithCustomError(roleManager, "CorrectionManagerMustBeContract")
+                .withArgs(citizen.address);
+        });
+
+        it("admin can grant CORRECTION_MANAGER_ROLE to a deployed contract", async function () {
+            const { roleManager, admin } = await loadFixture(fixture);
+            await roleManager.connect(admin).grantRole(
+                await roleManager.CORRECTION_MANAGER_ROLE(),
+                await roleManager.getAddress()
+            );
+            expect(await roleManager.isCorrectionManager(await roleManager.getAddress())).to.be.true;
+        });
+
         it("A3: a non-admin (attacker) cannot grant any role", async function () {
             const { roleManager, attacker, registrar } = await loadFixture(fixture);
             await expect(

@@ -10,6 +10,7 @@ import { parseManifest } from "../lib/manifest";
 import { decryptFile, encryptFile, generateFileKey, importPublicKey, sha256Bytes32, unwrapFileKey, wrapFileKey } from "../lib/docCrypto";
 import { friendlyError } from "../lib/errors";
 import { queryFilterChunked } from "../lib/logs";
+import { DEPLOY_SCAN_SPAN, cacheKey, readCache, resumeFrom, safeUpTo, writeCache } from "../lib/logCache";
 import { sendAndWait } from "../lib/transactions";
 
 const requestsCache = new Map();
@@ -58,12 +59,20 @@ export default function DocumentPanel({ plot }) {
         if (active) setMessage("Deploy block missing");
         return;
       }
+      // Resume from an earlier visit's result and only read new blocks.
+      const key = cacheKey({ chainId: config.chainId, deployBlock, registry: deployment?.contracts?.LandRegistry?.address, name: `access-requests:${plot.pid}` });
+      const cached = readCache(key);
+      const latest = await getReadProvider(null).getBlockNumber();
       const events = await queryFilterChunked(
         read.documentAccess,
         read.documentAccess.filters.AccessRequested(plot.pid),
-        deployment.deployBlock
+        resumeFrom(cached, deployBlock),
+        latest,
+        { maxSpan: DEPLOY_SCAN_SPAN }
       );
-      const addresses = events.map(event => event.args.requester);
+      const addresses = [...new Set([...(cached ? cached.items : []), ...events.map(event => event.args.requester)])];
+      const upTo = safeUpTo(latest, config.chainId);
+      writeCache(key, upTo, [...new Set([...(cached ? cached.items : []), ...events.filter(event => event.blockNumber <= upTo).map(event => event.args.requester)])]);
       requestsCache.set(`${config.chainId}:${plot.pid}`, addresses);
       if (active) setRequests(addresses);
     }

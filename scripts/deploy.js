@@ -14,12 +14,13 @@ async function main() {
 
     console.log("\n🚀 Deploying contracts...\n");
 
-    const { roleManager, registry, escrow, documentAccess, signers } = await deployAll();
+    const { roleManager, registry, escrow, documentAccess, corrections, signers } = await deployAll();
 
     const roleManagerAddr = await roleManager.getAddress();
     const registryAddr = await registry.getAddress();
     const escrowAddr = await escrow.getAddress();
     const documentAccessAddr = await documentAccess.getAddress();
+    const correctionsAddr = await corrections.getAddress();
 
     // Get deploy block number
     const deployBlock = await ethers.provider.getBlockNumber();
@@ -35,6 +36,7 @@ async function main() {
     const registryArtifact = await hre.artifacts.readArtifact("LandRegistry");
     const escrowArtifact = await hre.artifacts.readArtifact("TitleEscrow");
     const documentAccessArtifact = await hre.artifacts.readArtifact("DocumentAccess");
+    const correctionsArtifact = await hre.artifacts.readArtifact("CorrectionManager");
 
     // Prepare deployment data
     const deploymentData = {
@@ -57,6 +59,10 @@ async function main() {
             DocumentAccess: {
                 address: documentAccessAddr,
                 abi: documentAccessArtifact.abi
+            },
+            CorrectionManager: {
+                address: correctionsAddr,
+                abi: correctionsArtifact.abi
             }
         },
         accounts: []
@@ -97,6 +103,7 @@ async function main() {
     console.log(`  LandRegistry:    ${registryAddr}`);
     console.log(`  TitleEscrow:     ${escrowAddr}`);
     console.log(`  DocumentAccess:  ${documentAccessAddr}`);
+    console.log(`  CorrectionMgr:   ${correctionsAddr}`);
     console.log("-".repeat(90));
     console.log("Accounts & Roles:");
     console.log("  Index | Label      | Address                                    | Role");

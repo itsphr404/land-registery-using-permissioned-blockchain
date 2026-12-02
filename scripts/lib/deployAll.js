@@ -36,6 +36,17 @@ async function deployAll() {
     const documentAccess = await DocumentAccess.deploy(registry);
     await documentAccess.waitForDeployment();
 
+    // Deploy CorrectionManager (Step 7). Short timelock locally so corrections can be tried quickly;
+    // scripts/time-travel.js can fast-forward it.
+    const CorrectionManager = await ethers.getContractFactory("CorrectionManager");
+    const corrections = await CorrectionManager.deploy(
+        roleManager,
+        registry,
+        Number(process.env.CORRECTION_APPROVALS || 1),
+        Number(process.env.CORRECTION_DELAY_SECONDS || 120)
+    );
+    await corrections.waitForDeployment();
+
     // Grant roles
     const registrarRole = await roleManager.REGISTRAR_ROLE();
     const surveyorRole = await roleManager.SURVEYOR_ROLE();
@@ -59,7 +70,12 @@ async function deployAll() {
     const tx5 = await roleManager.connect(signers[0]).grantRole(escrowRole, escrowAddress);
     await tx5.wait();
 
-    return { roleManager, registry, escrow, documentAccess, signers };
+    const tx6 = await roleManager
+        .connect(signers[0])
+        .grantRole(await roleManager.CORRECTION_MANAGER_ROLE(), await corrections.getAddress());
+    await tx6.wait();
+
+    return { roleManager, registry, escrow, documentAccess, corrections, signers };
 }
 
 module.exports = { deployAll, ACCOUNT_LABELS };

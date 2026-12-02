@@ -5,8 +5,22 @@
 
 /* Map canvas fills its container (.mapbox on the map page, .lp-map in the picker). */
 /* MapLibre sets .maplibregl-map to position: relative; this selector keeps the canvas sized. */
+/* Deep-space backdrop: a navy glow toward the centre and a scatter of faint stars. MapLibre's sky paints over it
+   once the globe has loaded, so this is what shows while loading and if the sky is unavailable. */
 .globe,
-.globe.maplibregl-map { position: absolute; inset: 0; background: #05070d; }
+.globe.maplibregl-map {
+  position: absolute; inset: 0; background-color: #04091c;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, rgba(255,255,255,.85), transparent 60%),
+    radial-gradient(1px 1px at 27% 72%, rgba(255,255,255,.7), transparent 60%),
+    radial-gradient(1.4px 1.4px at 41% 9%, rgba(190,215,255,.9), transparent 60%),
+    radial-gradient(1px 1px at 58% 88%, rgba(255,255,255,.65), transparent 60%),
+    radial-gradient(1.2px 1.2px at 73% 22%, rgba(255,255,255,.8), transparent 60%),
+    radial-gradient(1px 1px at 86% 64%, rgba(200,220,255,.75), transparent 60%),
+    radial-gradient(1.3px 1.3px at 93% 12%, rgba(255,255,255,.8), transparent 60%),
+    radial-gradient(1px 1px at 6% 56%, rgba(255,255,255,.6), transparent 60%),
+    radial-gradient(ellipse at 50% 45%, #0b1a3a 0%, #060f26 45%, #03060f 100%);
+}
 .globe-loading {
   position: absolute; inset: 0; z-index: 4; display: grid; place-items: center;
   padding: 16px; text-align: center; pointer-events: none;
@@ -43,7 +57,7 @@
 .lp-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .lp-head h3 { margin: 0; font: 600 20px var(--serif); }
 .lp-note { margin: 0; border-radius: 0; }
-.lp-map { position: relative; flex: none; height: min(52vh, 460px); min-height: 260px; background: #05070d; }
+.lp-map { position: relative; flex: none; height: min(52vh, 460px); min-height: 260px; background: radial-gradient(ellipse at 50% 45%, #0b1a3a 0%, #060f26 45%, #03060f 100%); }
 .lp-body { display: grid; gap: 10px; padding: 12px 14px; }
 .lp-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .lp-row label { display: grid; gap: 4px; color: var(--mute); font: 11px var(--mono); }

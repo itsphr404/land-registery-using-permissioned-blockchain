@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const GAS_LIMIT = 5_500_000n;
+const GAS_LIMIT = 8_000_000n; // includes the CorrectionManager (Step 7)
 const FALLBACK_GAS_PRICE = 10_000_000_000n;
 const MINIMUM_BALANCE = 50_000_000_000_000_000n;
 const OFFICIAL_ROLES = ["registrars", "surveyors", "courts"];
@@ -70,6 +70,8 @@ async function deployPilot({
   outDirs,
   name = "sepolia",
   force = false,
+  correctionDelaySeconds = 600,
+  correctionApprovals = 1,
   log = console.log,
 }) {
   const provider = signer.provider;
@@ -120,6 +122,12 @@ async function deployPilot({
   const documentAccessResult = await deploy("DocumentAccess", [
     await registryResult.contract.getAddress(),
   ]);
+  const correctionsResult = await deploy("CorrectionManager", [
+    await roleManagerResult.contract.getAddress(),
+    await registryResult.contract.getAddress(),
+    correctionApprovals,
+    correctionDelaySeconds,
+  ]);
 
   const roleManager = roleManagerResult.contract;
   const grant = async (roleName, addresses) => {
@@ -131,6 +139,8 @@ async function deployPilot({
   };
   const escrowAddress = await escrowResult.contract.getAddress();
   await grant("ESCROW", [escrowAddress]);
+  const correctionsAddress = await correctionsResult.contract.getAddress();
+  await grant("CORRECTION_MANAGER", [correctionsAddress]);
   await grant("REGISTRAR", normalizedRoles.registrars);
   await grant("SURVEYOR", normalizedRoles.surveyors);
   await grant("COURT", normalizedRoles.courts);
@@ -151,6 +161,7 @@ async function deployPilot({
         address: await documentAccessResult.contract.getAddress(),
         abi: documentAccessResult.artifact.abi,
       },
+      CorrectionManager: { address: correctionsAddress, abi: correctionsResult.artifact.abi },
     },
   };
 

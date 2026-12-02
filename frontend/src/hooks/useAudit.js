@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ADDRESS_LABELS, deployment } from "../config";
 import { getReadProvider, getContracts } from "../lib/contracts";
 import { queryFilterChunked } from "../lib/logs";
+import { DEPLOY_SCAN_SPAN, cacheKey, readCache, safeUpTo, writeCache } from "../lib/logCache";
 import { isRateLimitError, withBackoff } from "../lib/rpc";
 
 function actorFromArgs(args) {
-  const keys = ["submitter", "surveyor", "registrar", "owner", "lister", "approver", "buyer", "account", "newOwner"];
+  const keys = ["submitter", "surveyor", "registrar", "owner", "lister", "approver", "buyer", "account", "newOwner", "proposer", "executor", "by"];
   for (const key of keys) {
     if (args?.[key]) return args[key];
   }
@@ -43,11 +44,25 @@ export function useAudit(enabled) {
         ["DocumentAccess", contracts.documentAccess],
         ["RoleManager", contracts.roleManager],
       ];
+      // Step 7: court corrections are part of the audit trail once the CorrectionManager is deployed.
+      if (contracts.corrections) sources.push(["CorrectionManager", contracts.corrections]);
+
+      // The first load resumes from what an earlier visit already found, so only new blocks are read.
+      const key = cacheKey({ chainId: deployment.chainId, deployBlock, registry: deployment.contracts?.LandRegistry?.address, name: `audit:${sources.length}` });
+      if (lastBlockRef.current === null) {
+        const cached = readCache(key);
+        if (cached) {
+          rowsRef.current = cached.items;
+          lastBlockRef.current = cached.upTo;
+          setEvents([...rowsRef.current]);
+        }
+      }
       const fromBlock = lastBlockRef.current === null ? deployBlock : lastBlockRef.current + 1;
       const currentBlock = await withBackoff(() => provider.getBlockNumber());
       const rows = [];
       for (const [source, contract] of sources) {
-        const logs = await queryFilterChunked(contract, "*", fromBlock, currentBlock);
+        // fromBlock is the deployment block (or a later one), so the long-scan limit is safe to raise here.
+        const logs = await queryFilterChunked(contract, "*", fromBlock, currentBlock, { maxSpan: DEPLOY_SCAN_SPAN });
         rows.push(...logs.map((log) => ({ source, log })));
       }
       if (fromBlock > currentBlock) {
@@ -67,12 +82,14 @@ export function useAudit(enabled) {
           time: new Date(Number(timestamps.get(log.blockNumber)) * 1000).toLocaleString(),
           actor: labelFor(actor),
           text: `${eventName}${parcelId ? ` · ${parcelId}` : ""} (${source})`,
-          security: eventName === "SaleCompleted" || eventName === "OwnershipTransferred",
+          security: ["SaleCompleted", "OwnershipTransferred", "CorrectionExecuted", "CorrectionApplied"].includes(eventName),
         };
       }));
       rowsRef.current.sort((a, b) => b.blockNumber - a.blockNumber || b.index - a.index);
-      setEvents(rowsRef.current);
+      setEvents([...rowsRef.current]);
       lastBlockRef.current = currentBlock;
+      const upTo = safeUpTo(currentBlock, deployment.chainId);
+      writeCache(key, upTo, rowsRef.current.filter((row) => row.blockNumber <= upTo));
       attemptsRef.current = 0;
       setError(null);
     } catch (err) {

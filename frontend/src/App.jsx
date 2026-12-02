@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { WalletProvider, useWallet } from "./context/WalletContext";
 import { VIEWS } from "./lib/mapData";
-import { ADDRESS_LABELS, config } from "./config";
+import { ADDRESS_LABELS, config, deployment } from "./config";
 import { useParcels } from "./hooks/useParcels";
 import MapPage from "./components/MapPage";
+import CorrectionsPage from "./components/CorrectionsPage";
 import DashboardView from "./components/DashboardView";
 import RegistryView from "./components/RegistryView";
 import SalesView from "./components/SalesView";
@@ -21,6 +22,8 @@ function TerraApp() {
 
   const { account, status, roles, connect, switchNetwork, error } = useWallet();
   const { parcels: plots, refresh: refreshParcels } = useParcels();
+  // Legal corrections (Step 7) appear once the CorrectionManager is part of the deployment.
+  const hasCorrections = Boolean(deployment && deployment.contracts && deployment.contracts.CorrectionManager);
   const { formatted: owed, refresh: refreshOwed } = usePendingWithdrawal(account);
   const { events: auditEvents, error: auditError, refresh: retryAudit } = useAudit(activeTab === "audit");
 
@@ -95,7 +98,11 @@ function TerraApp() {
 
         <nav id="nav" aria-label="Sections">
           {Object.entries(VIEWS)
-            .filter(([viewKey]) => config.chainId === 31337 || !["corrections", "shares"].includes(viewKey))
+            .filter(([viewKey]) => {
+              if (viewKey === "corrections") return hasCorrections || config.chainId === 31337;
+              if (viewKey === "shares") return config.chainId === 31337;
+              return true;
+            })
             .map(([viewKey, viewLabel]) => (
             <button
               key={viewKey}
@@ -162,7 +169,9 @@ function TerraApp() {
         {activeTab === "register" && (
           <RegisterView onRegisterPlot={handleRegisterNewPlot} />
         )}
-        {activeTab === "corrections" && <CorrectionsView />}
+        {activeTab === "corrections" && (hasCorrections
+          ? <CorrectionsPage plots={plots} onChanged={refreshParcels} />
+          : <CorrectionsView />)}
         {activeTab === "shares" && <SharesView />}
         {activeTab === "audit" && <AuditView events={auditEvents} error={auditError} onRetry={retryAudit} />}
       </main>

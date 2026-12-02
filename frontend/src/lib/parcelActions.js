@@ -137,7 +137,8 @@ export function getStatusLabel(statusCode) {
     1: "Submitted",
     2: "Survey Verified",
     3: "Registered",
-    4: "Under Sale"
+    4: "Under Sale",
+    5: "Voided"
   };
   return labels[statusCode] || "Unknown";
 }

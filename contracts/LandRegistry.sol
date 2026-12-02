@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {IRoleManager} from "./interfaces/IRoleManager.sol";
+import {ILandRegistry} from "./interfaces/ILandRegistry.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 /**
@@ -31,12 +32,18 @@ contract LandRegistry is ReentrancyGuard {
     error NotEscrow();
     error ConsentsMissing();
     error VersionNotFound(uint256 parcelId, uint256 index);
+    error NotCorrectionManager();
+    error ParcelIsFrozen(uint256 parcelId);
+    error ParcelAlreadyFrozen(uint256 parcelId);
+    error ParcelNotFrozen(uint256 parcelId);
+    error NotCorrectable(uint8 current);
 
     // Constants
     uint256 public constant MAX_OWNERS = 10;
 
     // Enums
-    enum ParcelStatus { None, Submitted, SurveyVerified, Registered, UnderSale }
+    // Voided was added last so the numbers of the existing statuses do not change.
+    enum ParcelStatus { None, Submitted, SurveyVerified, Registered, UnderSale, Voided }
     enum VersionReason { Initial, Sale, Correction }
 
     // Structs
@@ -59,6 +66,8 @@ contract LandRegistry is ReentrancyGuard {
     mapping(uint256 => uint256) public consentCount;
     mapping(uint256 => mapping(uint256 => mapping(address => bool))) public consented;
     mapping(uint256 => address) public surveyedBy;
+    // True while a court correction is pending for the parcel. Blocks approvals, consents and listing.
+    mapping(uint256 => bool) public frozen;
 
     // Events
     event ParcelSubmitted(uint256 indexed parcelId, address indexed submitter, bytes32 docHash, string cid);
@@ -68,6 +77,9 @@ contract LandRegistry is ReentrancyGuard {
     event ParcelLocked(uint256 indexed parcelId, address indexed lister);
     event ParcelUnlocked(uint256 indexed parcelId);
     event OwnershipTransferred(uint256 indexed parcelId, address indexed newOwner, uint256 versionIndex);
+    event ParcelFrozen(uint256 indexed parcelId);
+    event ParcelUnfrozen(uint256 indexed parcelId);
+    event CorrectionApplied(uint256 indexed parcelId, ILandRegistry.CorrectionKind kind, uint256 versionIndex);
 
     /**
      * @notice Initializes the LandRegistry with a RoleManager.
@@ -140,6 +152,7 @@ contract LandRegistry is ReentrancyGuard {
         if (!roleManager.isSurveyor(msg.sender)) revert NotSurveyor();
         if (status[parcelId] == ParcelStatus.None) revert ParcelNotFound(parcelId);
         if (status[parcelId] != ParcelStatus.Submitted) revert InvalidStatus(uint8(status[parcelId]), uint8(ParcelStatus.Submitted));
+        if (frozen[parcelId]) revert ParcelIsFrozen(parcelId);
 
         // Conflict of interest: surveyor cannot be an owner
         Version storage latest = versions[parcelId][versions[parcelId].length - 1];
@@ -161,6 +174,7 @@ contract LandRegistry is ReentrancyGuard {
         if (!roleManager.isRegistrar(msg.sender)) revert NotRegistrar();
         if (status[parcelId] == ParcelStatus.None) revert ParcelNotFound(parcelId);
         if (status[parcelId] != ParcelStatus.SurveyVerified) revert InvalidStatus(uint8(status[parcelId]), uint8(ParcelStatus.SurveyVerified));
+        if (frozen[parcelId]) revert ParcelIsFrozen(parcelId);
 
         // Conflict of interest: registrar cannot be an owner
         Version storage latest = versions[parcelId][versions[parcelId].length - 1];
@@ -180,6 +194,7 @@ contract LandRegistry is ReentrancyGuard {
     function consentToSale(uint256 parcelId) external nonReentrant {
         if (status[parcelId] == ParcelStatus.None) revert ParcelNotFound(parcelId);
         if (status[parcelId] != ParcelStatus.Registered) revert InvalidStatus(uint8(status[parcelId]), uint8(ParcelStatus.Registered));
+        if (frozen[parcelId]) revert ParcelIsFrozen(parcelId);
 
         // Check caller is a current owner
         Version storage latest = versions[parcelId][versions[parcelId].length - 1];
@@ -210,6 +225,7 @@ contract LandRegistry is ReentrancyGuard {
         if (!roleManager.isEscrow(msg.sender)) revert NotEscrow();
         if (status[parcelId] == ParcelStatus.None) revert ParcelNotFound(parcelId);
         if (status[parcelId] != ParcelStatus.Registered) revert InvalidStatus(uint8(status[parcelId]), uint8(ParcelStatus.Registered));
+        if (frozen[parcelId]) revert ParcelIsFrozen(parcelId);
 
         // Lister must be a current owner
         Version storage latest = versions[parcelId][versions[parcelId].length - 1];
@@ -270,6 +286,120 @@ contract LandRegistry is ReentrancyGuard {
         consentCount[parcelId] = 0;
 
         emit OwnershipTransferred(parcelId, newOwner, newVersionIndex);
+    }
+
+    // ==================== COURT CORRECTIONS ====================
+    // Only the CorrectionManager contract may call these (it holds CORRECTION_MANAGER_ROLE). The manager
+    // enforces the court proposal, registrar approval and timelock; the registry only guards what the
+    // corrections are allowed to touch and keeps every earlier version visible.
+
+    /**
+     * @notice Freezes a parcel while a correction is pending (correction manager only).
+     * @dev A frozen parcel cannot be surveyed, registered, consented for sale or listed for sale.
+     * @param parcelId The parcel ID.
+     */
+    function freezeParcel(uint256 parcelId) external {
+        if (!roleManager.isCorrectionManager(msg.sender)) revert NotCorrectionManager();
+        ParcelStatus current = status[parcelId];
+        if (current == ParcelStatus.None) revert ParcelNotFound(parcelId);
+        if (current == ParcelStatus.UnderSale || current == ParcelStatus.Voided) revert NotCorrectable(uint8(current));
+        if (frozen[parcelId]) revert ParcelAlreadyFrozen(parcelId);
+
+        frozen[parcelId] = true;
+
+        emit ParcelFrozen(parcelId);
+    }
+
+    /**
+     * @notice Unfreezes a parcel after a pending correction was cancelled or expired (correction manager only).
+     * @param parcelId The parcel ID.
+     */
+    function unfreezeParcel(uint256 parcelId) external {
+        if (!roleManager.isCorrectionManager(msg.sender)) revert NotCorrectionManager();
+        if (!frozen[parcelId]) revert ParcelNotFrozen(parcelId);
+
+        frozen[parcelId] = false;
+
+        emit ParcelUnfrozen(parcelId);
+    }
+
+    /**
+     * @notice Applies an approved correction by appending a new version (correction manager only).
+     * @dev Earlier versions are never edited or deleted. Sale consents are reset because what the owners
+     * consented to has changed. Voiding keeps the parcel and its history but ends its life.
+     * @param parcelId The parcel ID.
+     * @param kind OwnersShares, Document or Void.
+     * @param newOwners New owners (OwnersShares only).
+     * @param newShares New shares (OwnersShares only).
+     * @param newDocHash New document hash (Document only).
+     * @param newCid New content identifier (Document only).
+     */
+    function applyCorrection(
+        uint256 parcelId,
+        ILandRegistry.CorrectionKind kind,
+        address[] calldata newOwners,
+        uint16[] calldata newShares,
+        bytes32 newDocHash,
+        string calldata newCid
+    ) external nonReentrant {
+        if (!roleManager.isCorrectionManager(msg.sender)) revert NotCorrectionManager();
+        ParcelStatus current = status[parcelId];
+        if (current == ParcelStatus.None) revert ParcelNotFound(parcelId);
+        if (current == ParcelStatus.UnderSale || current == ParcelStatus.Voided) revert NotCorrectable(uint8(current));
+        if (!frozen[parcelId]) revert ParcelNotFrozen(parcelId);
+
+        Version storage latest = versions[parcelId][versions[parcelId].length - 1];
+        uint256 versionIndex;
+
+        if (kind == ILandRegistry.CorrectionKind.OwnersShares) {
+            _checkOwnerSet(newOwners, newShares);
+            // The surveyor of record must not end up owning the parcel they surveyed.
+            address surveyor = surveyedBy[parcelId];
+            for (uint256 i = 0; i < newOwners.length; i++) {
+                if (newOwners[i] == surveyor) revert ConflictOfInterest();
+            }
+            versionIndex = _appendVersion(parcelId, newOwners, newShares, latest.docHash, latest.cid, VersionReason.Correction);
+        } else if (kind == ILandRegistry.CorrectionKind.Document) {
+            if (newDocHash == bytes32(0)) revert EmptyDocHash();
+            if (bytes(newCid).length == 0) revert EmptyCid();
+            versionIndex = _appendVersion(parcelId, latest.owners, latest.shares, newDocHash, newCid, VersionReason.Correction);
+        } else {
+            versionIndex = _appendVersion(parcelId, latest.owners, latest.shares, latest.docHash, latest.cid, VersionReason.Correction);
+            status[parcelId] = ParcelStatus.Voided;
+        }
+
+        consentRound[parcelId]++;
+        consentCount[parcelId] = 0;
+        frozen[parcelId] = false;
+
+        emit ParcelUnfrozen(parcelId);
+        emit CorrectionApplied(parcelId, kind, versionIndex);
+    }
+
+    /**
+     * @notice Reverts unless the owner list and shares are valid. Same rules as submitting a parcel.
+     * @param owners Proposed owners.
+     * @param shares Proposed shares (must sum to 100).
+     */
+    function checkOwnerSet(address[] calldata owners, uint16[] calldata shares) external pure {
+        _checkOwnerSet(owners, shares);
+    }
+
+    function _checkOwnerSet(address[] calldata owners, uint16[] calldata shares) internal pure {
+        if (owners.length != shares.length) revert LengthMismatch();
+        if (owners.length == 0) revert NoOwners();
+        if (owners.length > MAX_OWNERS) revert TooManyOwners();
+
+        uint256 sum = 0;
+        for (uint256 i = 0; i < owners.length; i++) {
+            if (owners[i] == address(0)) revert ZeroAddress();
+            if (shares[i] == 0) revert ZeroShare();
+            sum += shares[i];
+            for (uint256 j = i + 1; j < owners.length; j++) {
+                if (owners[i] == owners[j]) revert DuplicateOwner();
+            }
+        }
+        if (sum != 100) revert SharesMustSumTo100();
     }
 
     /**

@@ -38,6 +38,9 @@ export function getContracts(runner) {
   const registry = new ethers.Contract(LandRegistry.address, LandRegistry.abi, runner);
   const escrow = new ethers.Contract(TitleEscrow.address, TitleEscrow.abi, runner);
   const documentAccess = new ethers.Contract(DocumentAccess.address, DocumentAccess.abi, runner);
+  // Step 7: only present in deployments made after legal corrections were added.
+  const { CorrectionManager } = deployment.contracts;
+  const corrections = CorrectionManager ? new ethers.Contract(CorrectionManager.address, CorrectionManager.abi, runner) : null;
 
-  return { roleManager, registry, escrow, documentAccess };
+  return { roleManager, registry, escrow, documentAccess, corrections };
 }

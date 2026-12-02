@@ -11,11 +11,34 @@ export const ATTRIBUTION =
     env.VITE_MAP_ATTRIBUTION ||
     '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors';
 
+// Look of the globe. Every colour lives here so it can be tuned in one place.
+//  - SPACE colours paint the sky behind the globe (the area that used to be flat near-black).
+//  - atmosphere-blend 1 turns on MapLibre's built-in blue atmosphere glow around the globe's edge.
+//  - RASTER values enrich the pale OpenStreetMap tiles (a little more saturation and contrast) so the
+//    oceans read as deep blue and the land as land, instead of washed-out paper.
+export const GLOBE_THEME = {
+    sky: {
+        "sky-color": "#04091c",
+        "horizon-color": "#0d2a5c",
+        "fog-color": "#0d2a5c",
+        "sky-horizon-blend": 0.6,
+        "horizon-fog-blend": 0.6,
+        "fog-ground-blend": 0.2,
+        "atmosphere-blend": 1
+    },
+    raster: {
+        "raster-saturation": 0.8,
+        "raster-contrast": 0.12,
+        "raster-brightness-min": 0.04,
+        "raster-brightness-max": 0.94
+    }
+};
+
 export function buildStyle({ tileUrl = TILE_URL, attribution = ATTRIBUTION } = {}) {
     return {
         version: 8,
         sources: { base: { type: "raster", tiles: [tileUrl], tileSize: 256, maxzoom: 19, attribution } },
-        layers: [{ id: "base", type: "raster", source: "base" }]
+        layers: [{ id: "base", type: "raster", source: "base", paint: { ...GLOBE_THEME.raster } }]
     };
 }
 
@@ -72,8 +95,15 @@ export function createGlobe(maplibregl, container, { center = [-40, 25], zoom = 
     });
     map.addControl(new maplibregl.AttributionControl({ compact: false }), "bottom-right");
     map.touchZoomRotate.disableRotation();
-    // The projection can only be set once the style has loaded.
-    map.on("style.load", () => map.setProjection({ type: "globe" }));
+    // The projection and the atmosphere can only be set once the style has loaded.
+    map.on("style.load", () => {
+        map.setProjection({ type: "globe" });
+        try {
+            map.setSky(GLOBE_THEME.sky);
+        } catch {
+            // an older MapLibre without sky support just keeps the plain background
+        }
+    });
     return map;
 }
 

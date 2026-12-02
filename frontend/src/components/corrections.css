@@ -1,0 +1,23 @@
+/* Court corrections page. Uses the existing theme variables from index.css. */
+.corr-rules { margin: 12px 0 18px; }
+.corr-rules ol { margin: 6px 0 0 18px; padding: 0; }
+.corr-card { border: 1.5px solid var(--ink); background: var(--sheet); padding: 14px 16px; margin: 0 0 14px; }
+.corr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; justify-content: space-between; }
+.corr-head h3 { margin: 0; font: 600 20px var(--serif); }
+.corr-meta { display: grid; gap: 4px; margin: 10px 0; font-size: 14px; }
+.corr-meta .mono { word-break: break-all; }
+.corr-count { font: 600 22px var(--mono); margin: 6px 0; }
+.corr-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.corr-actions .btn { width: auto; padding-left: 16px; padding-right: 16px; }
+.corr-table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+.corr-table th, .corr-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.corr-table .added { color: #178a54; }
+.corr-table .removed { color: #d03b2e; text-decoration: line-through; }
+.corr-table .changed { color: #b87800; }
+.corr-owner-row { display: flex; gap: 8px; margin: 4px 0; }
+.corr-owner-row input:first-child { flex: 1; }
+.corr-owner-row input:nth-child(2) { width: 90px; }
+.corr-keys { margin: 6px 0; font-size: 14px; }
+.corr-keys .ok { color: #178a54; }
+.corr-keys .missing { color: #d03b2e; }
+.corr-empty { color: var(--mute); padding: 18px 0; }

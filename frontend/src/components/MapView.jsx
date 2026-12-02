@@ -510,7 +510,9 @@ export default function MapView({ plots, onSelectView }) {
                 <div className="lead">
                   <span>Next hearing</span><i></i><span>{selectedPlot.court.hearing}</span>
                 </div>
-                <div className="note">Transfers are frozen while the case is open.</div>
+                <div className="note">{selectedPlot.correctionId
+                  ? "A court correction is pending. Sales, approvals and consents are frozen until it is applied or cancelled."
+                  : "Transfers are frozen while the case is open."}</div>
 
                 {onSelectView && (
                   <button
